@@ -304,7 +304,8 @@ func BaseEncodeStreamVByte32Group(values []uint32, dst []uint8) (ctrl byte, n in
 	n = int(streamVByte32DataLen[ctrl])
 
 	// Reinterpret uint32 slice as bytes using unsafe
-	// This is safe because both ARM64 and x86-64 are little-endian
+	// Little-endian hosts only: big-endian builds dispatch to
+	// encodeStreamVByte32GroupLE instead (z_endian_be.go).
 	inputBytes := unsafe.Slice((*uint8)(unsafe.Pointer(&values[0])), 16)
 
 	// Use SIMD shuffle to compact bytes directly into dst
