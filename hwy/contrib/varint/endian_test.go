@@ -5,41 +5,6 @@ import (
 	"testing"
 )
 
-// The group encoder takes the explicit path exactly when the host is
-// big-endian; forcing hostBigEndian drives it on a little-endian host, and the
-// bytes must be the same either way.
-func TestStreamVByte32EndianPathSelection(t *testing.T) {
-	real := hostBigEndian
-	defer func() { hostBigEndian = real }()
-	values := []uint32{0x01020304, 0x0506, 0x07, 0x080910}
-	run := func(fn func([]uint32, []byte) (byte, int)) (byte, int, []byte) {
-		dst := make([]byte, 16)
-		c, n := fn(values, dst)
-		return c, n, dst[:n]
-	}
-	for name, fn := range map[string]func([]uint32, []byte) (byte, int){
-		"Base": BaseEncodeStreamVByte32Group, "fallback": BaseEncodeStreamVByte32Group_fallback,
-	} {
-		hostBigEndian = true
-		before := bePathCalls.Load()
-		c1, n1, d1 := run(fn)
-		if bePathCalls.Load() != before+1 {
-			t.Errorf("%s: big-endian host did not take the explicit path", name)
-		}
-		if !real {
-			hostBigEndian = false
-			before = bePathCalls.Load()
-			c2, n2, d2 := run(fn)
-			if bePathCalls.Load() != before {
-				t.Errorf("%s: little-endian host took the explicit path", name)
-			}
-			if c1 != c2 || n1 != n2 || !bytes.Equal(d1, d2) {
-				t.Errorf("%s: paths disagree: %x %v vs %x %v", name, c1, d1, c2, d2)
-			}
-		}
-	}
-}
-
 // Golden vector from the Stream-VByte format: values are stored as
 // little-endian, minimal-length byte runs. ctrl bits: v0 4B, v1 2B, v2 1B, v3 3B.
 func TestStreamVByte32GroupGoldenBytes(t *testing.T) {
@@ -55,17 +20,29 @@ func TestStreamVByte32GroupGoldenBytes(t *testing.T) {
 			t.Errorf("%s: ctrl=%#x n=%d data=% x; want ctrl=%#x data=% x", name, ctrl, n, dst[:n], wantCtrl, wantData)
 		}
 	}
-	check("BaseEncodeStreamVByte32Group", BaseEncodeStreamVByte32Group)
-	// The explicit path used on big-endian hosts must agree on every host.
-	check("encodeGroupScalarInto", encodeGroupScalarInto)
+	// The public dispatch variable is what callers use; on a big-endian build
+	// it must be the endian-independent encoder, on every other build it is
+	// the SIMD or fallback one, and all of them must produce the wire format.
+	check("EncodeStreamVByte32Group", EncodeStreamVByte32Group)
+	// The endian-independent encoder is compiled on every host.
+	check("encodeStreamVByte32GroupLE", encodeStreamVByte32GroupLE)
 
 	// Decode the golden bytes back, padded as the SIMD decoder requires.
 	data := append(append([]byte{}, wantData...), make([]byte, 16)...)
 	got := make([]uint32, 4)
-	BaseDecodeStreamVByte32GroupSIMD(wantCtrl, data, got)
+	DecodeStreamVByte32GroupSIMD(wantCtrl, data, got)
 	for i := range values {
 		if got[i] != values[i] {
 			t.Errorf("decode[%d] = %#x, want %#x", i, got[i], values[i])
 		}
+	}
+}
+
+func TestStreamVByte32GroupLEShortInput(t *testing.T) {
+	if c, n := encodeStreamVByte32GroupLE([]uint32{1, 2, 3}, make([]byte, 16)); c != 0 || n != 0 {
+		t.Errorf("short values: ctrl=%d n=%d, want 0 0", c, n)
+	}
+	if c, n := encodeStreamVByte32GroupLE([]uint32{1, 2, 3, 4}, make([]byte, 15)); c != 0 || n != 0 {
+		t.Errorf("short dst: ctrl=%d n=%d, want 0 0", c, n)
 	}
 }

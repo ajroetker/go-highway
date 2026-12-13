@@ -21,11 +21,11 @@ on:
     branches: [main]
 
 jobs:
-  # Big-endian (s390x) and ppc64le: every package must vet and every test
-  # binary must link. The test binaries are "run" with /bin/true, which
-  # compiles and links each one without executing it.
+  # Big-endian: s390x and ppc64 must vet; the touched packages' tests are
+  # executed on s390x under qemu-user (Go binaries are static), so the golden
+  # byte and dispatch tests really run on a big-endian machine.
   cross-s390x:
-    name: Cross-compile (linux/s390x)
+    name: Test (linux/s390x, qemu-user)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -34,11 +34,13 @@ jobs:
           go-version: "1.26"
       - name: Vet
         run: GOOS=linux GOARCH=s390x go vet ./...
-      - name: Link every test binary
-        run: GOOS=linux GOARCH=s390x go test -count=1 -exec /bin/true ./...
+      - name: Install qemu-user
+        run: sudo apt-get update && sudo apt-get install -y qemu-user
+      - name: Test varint and vec on big-endian
+        run: GOOS=linux GOARCH=s390x go test -count=1 -exec qemu-s390x ./hwy/contrib/varint ./hwy/contrib/vec
 
-  cross-ppc64le:
-    name: Cross-compile (linux/ppc64le)
+  cross-ppc64:
+    name: Vet (linux/ppc64, big-endian)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -46,9 +48,7 @@ jobs:
         with:
           go-version: "1.26"
       - name: Vet
-        run: GOOS=linux GOARCH=ppc64le go vet ./...
-      - name: Link every test binary
-        run: GOOS=linux GOARCH=ppc64le go test -count=1 -exec /bin/true ./...
+        run: GOOS=linux GOARCH=ppc64 go vet ./...
 
   test:
     name: Test (${{ matrix.os }})

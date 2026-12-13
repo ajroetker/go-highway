@@ -24,7 +24,7 @@ import (
 
 // BaseEncodeFloat32s encodes float32 values to little-endian bytes using SIMD.
 // dst must have length >= len(src) * 4.
-// Uses unsafe.Slice for zero-cost reinterpretation (ARM64/x86-64 are little-endian).
+// Uses unsafe.Slice for zero-cost reinterpretation (little-endian hosts only; big-endian builds dispatch to the explicit helpers in z_endian_be.go).
 //
 // This is SIMD-accelerated and provides 4-9x speedup over scalar implementations
 // (NEON: ~4x, AVX2: ~9x).
@@ -36,11 +36,6 @@ func BaseEncodeFloat32s(dst []byte, src []float32) {
 	totalBytes := len(src) * 4
 	if len(dst) < totalBytes {
 		panic("dst is too short")
-	}
-
-	if hostBigEndian {
-		encodeFloat32sLE(dst, src)
-		return
 	}
 
 	// Reinterpret float32 slice as bytes (zero-cost on little-endian)
@@ -65,7 +60,7 @@ func BaseEncodeFloat32s(dst []byte, src []float32) {
 
 // BaseDecodeFloat32s decodes little-endian bytes to float32 values using SIMD.
 // src must have length >= len(dst) * 4.
-// Uses unsafe.Slice for zero-cost reinterpretation (ARM64/x86-64 are little-endian).
+// Uses unsafe.Slice for zero-cost reinterpretation (little-endian hosts only; big-endian builds dispatch to the explicit helpers in z_endian_be.go).
 //
 // This is SIMD-accelerated and provides 4-9x speedup over scalar implementations
 // (NEON: ~4x, AVX2: ~9x).
@@ -77,11 +72,6 @@ func BaseDecodeFloat32s(dst []float32, src []byte) {
 	totalBytes := len(dst) * 4
 	if len(src) < totalBytes {
 		panic("src is too short")
-	}
-
-	if hostBigEndian {
-		decodeFloat32sLE(dst, src)
-		return
 	}
 
 	// Reinterpret float32 slice as bytes (zero-cost on little-endian)
@@ -106,7 +96,7 @@ func BaseDecodeFloat32s(dst []float32, src []byte) {
 
 // BaseEncodeFloat64s encodes float64 values to little-endian bytes using SIMD.
 // dst must have length >= len(src) * 8.
-// Uses unsafe.Slice for zero-cost reinterpretation (ARM64/x86-64 are little-endian).
+// Uses unsafe.Slice for zero-cost reinterpretation (little-endian hosts only; big-endian builds dispatch to the explicit helpers in z_endian_be.go).
 func BaseEncodeFloat64s(dst []byte, src []float64) {
 	if len(src) == 0 {
 		return
@@ -115,11 +105,6 @@ func BaseEncodeFloat64s(dst []byte, src []float64) {
 	totalBytes := len(src) * 8
 	if len(dst) < totalBytes {
 		panic("dst is too short")
-	}
-
-	if hostBigEndian {
-		encodeFloat64sLE(dst, src)
-		return
 	}
 
 	// Reinterpret float64 slice as bytes (zero-cost on little-endian)
@@ -143,7 +128,7 @@ func BaseEncodeFloat64s(dst []byte, src []float64) {
 
 // BaseDecodeFloat64s decodes little-endian bytes to float64 values using SIMD.
 // src must have length >= len(dst) * 8.
-// Uses unsafe.Slice for zero-cost reinterpretation (ARM64/x86-64 are little-endian).
+// Uses unsafe.Slice for zero-cost reinterpretation (little-endian hosts only; big-endian builds dispatch to the explicit helpers in z_endian_be.go).
 func BaseDecodeFloat64s(dst []float64, src []byte) {
 	if len(dst) == 0 {
 		return
@@ -152,11 +137,6 @@ func BaseDecodeFloat64s(dst []float64, src []byte) {
 	totalBytes := len(dst) * 8
 	if len(src) < totalBytes {
 		panic("src is too short")
-	}
-
-	if hostBigEndian {
-		decodeFloat64sLE(dst, src)
-		return
 	}
 
 	// Reinterpret float64 slice as bytes (zero-cost on little-endian)
